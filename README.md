@@ -1,29 +1,29 @@
-# DevConnect 🚀
+# DevConnect
 
 > A full-stack developer social platform and dynamic portfolio network built for developers to showcase GitHub repositories, publish code snippets, engage in nested technical discussions, and build a public presence.
 
 ---
 
-## 📌 Problem & Solution
+## Problem & Solution
 
 * **The Problem:** Traditional developer portfolios are static HTML files or flat resume sites that recruiters inspect once. Developers lack an active community space where they can showcase continuous code contributions, discuss technical topics, and demonstrate live project activity through their GitHub repositories.
 * **The Solution:** DevConnect transforms static portfolios into an active social platform featuring real-time GitHub REST API synchronization, high-speed full-text search, sub-100ms cursor-paginated newsfeeds, and recursive nested discussion threads.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-- 👤 **Developer Profiles & GitHub Sync:** Public developer showcase with live GitHub repository integration cached in Redis.
-- 📝 **Code Posts & Media Uploads:** Publish technical snippets and media attachments powered by Cloudinary and Multer.
-- 💬 **Recursive Nested Comments:** Self-referencing discussion threads supporting multi-level replies (`parent_comment_id`).
-- ⚡ **Cursor-Based Newsfeed:** High-performance feed ordering by timestamp, eliminating duplicate items and page drift during infinite scroll.
-- 🔍 **PostgreSQL Full-Text Search:** Relevance-ranked full-text search across posts and profiles using `tsvector` generated columns and GIN indexing.
-- 🔐 **Dual-Token Authentication:** Secure 15-minute access token (in-memory) + 7-day refresh token rotation with server-side revocation in PostgreSQL.
-- 🛡️ **API Rate Limiting & Protection:** Built-in rate limiting (`express-rate-limit`) on sensitive write and authentication endpoints.
+- **Developer Profiles & GitHub Sync:** Public developer showcase with live GitHub repository integration cached in Redis.
+- **Code Posts & Media Uploads:** Publish technical snippets and media attachments powered by Cloudinary and Multer.
+- **Recursive Nested Comments:** Self-referencing discussion threads supporting multi-level replies (`parent_comment_id`).
+- **Cursor-Based Newsfeed:** High-performance feed ordering by timestamp, eliminating duplicate items and page drift during infinite scroll.
+- **PostgreSQL Full-Text Search:** Relevance-ranked full-text search across posts and profiles using `tsvector` generated columns and GIN indexing.
+- **Dual-Token Authentication:** Secure 15-minute access token (in-memory) + 7-day refresh token rotation with server-side revocation in PostgreSQL.
+- **API Rate Limiting & Protection:** Built-in rate limiting (`express-rate-limit`) on sensitive write and authentication endpoints.
 
 ---
 
-## ⚡ Performance Benchmarks
+## Performance Benchmarks
 
 | Metric | Before | After | Optimization Strategy |
 |---|---|---|---|
@@ -32,7 +32,7 @@
 
 ---
 
-## 🏗️ Technical Architecture & Data Model
+## Technical Architecture & Data Model
 
 ### Entity Relationship Diagram
 
@@ -102,7 +102,7 @@ erDiagram
 
 ---
 
-## 💻 Tech Stack
+## Tech Stack
 
 * **Frontend:** Next.js (App Router), React, Vanilla CSS / CSS Modules
 * **Backend:** Node.js, Express.js, Multer
@@ -114,7 +114,7 @@ erDiagram
 
 ---
 
-## 🔒 Authentication & Token Lifecycle
+## Authentication & Token Lifecycle
 
 1. **Login (`POST /api/auth/login`):** Validates credentials using `bcrypt.compare`. Issues a short-lived **15-minute Access Token** returned to client state and a **7-day Refresh Token** saved in the `refresh_tokens` table and set via secure `HTTP-Only` cookie.
 2. **Authorized Requests:** Client passes the access token in the `Authorization: Bearer <token>` header. Express middleware checks signature statelessly in `<1ms`.
@@ -123,7 +123,7 @@ erDiagram
 
 ---
 
-## 📑 API Endpoints Summary
+## API Endpoints Summary
 
 | Method | Endpoint | Auth Required | Description |
 |---|---|---|---|
@@ -141,7 +141,7 @@ erDiagram
 
 ---
 
-## 🛠️ Local Development Setup
+## Local Development Setup
 
 ### Prerequisites
 - Node.js (v18+)
@@ -193,7 +193,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## 🧪 Running Automated Tests
+## Running Automated Tests
 
 DevConnect includes integration tests covering authentication, route authorization, and post feeds.
 
@@ -205,7 +205,7 @@ npm run test
 
 ---
 
-## 📐 Scalability & Architectural Trade-offs
+## Scalability & Architectural Trade-offs
 
 1. **Read vs Write Optimization in Newsfeed:** 
    Currently uses a *Pull-on-Read* model filtered by follow relationships. At 100x scale, high-volume users would transition to a *Push-on-Write (Fan-out)* architecture utilizing Redis Sorted Sets (`ZADD`).
