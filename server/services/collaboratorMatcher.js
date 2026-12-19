@@ -23,7 +23,7 @@ function toSignals(profile, repositories = []) {
   const interests = profile.collaborator_match_interests
     ? (Array.isArray(profile.collaborator_interests) ? profile.collaborator_interests : []).map(item => cleanText(item, 80)).filter(Boolean)
     : [];
-  const skills = profile.collaborator_match_skills ? splitSkills(profile.skills) : [];
+  const skills = profile.collaborator_match_skills ? splitSkills(profile.skills).slice(0, 5) : [];
   const projects = profile.collaborator_match_selected_repos
     ? repositories.slice(0, 10).map(repo => ({
         full_name: cleanText(repo.full_name, 200),
@@ -46,7 +46,6 @@ function toSignals(profile, repositories = []) {
     topics,
     projects,
     lookingFor: cleanText(profile.collaborator_looking_for, 500),
-    skillsText: skills.join(', '),
   };
 }
 
@@ -141,7 +140,7 @@ export async function rankCollaborators({ viewer, candidates, repositoriesByUser
   const embeddingInputs = [];
   const addInputs = signals => {
     embeddingInputs.push(...signals.topics.map(topic => topic.text));
-    if (signals.skillsText) embeddingInputs.push(signals.skillsText);
+    embeddingInputs.push(...signals.skills);
     if (signals.lookingFor) embeddingInputs.push(signals.lookingFor);
   };
   addInputs(viewerSignals);
