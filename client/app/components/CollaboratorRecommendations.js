@@ -100,7 +100,7 @@ export default function CollaboratorRecommendations() {
         </div>
       )}
 
-      {error ? null : loading ? (
+      {loading ? (
         <div className="glass-card rounded-xl p-5 text-sm text-slate-400">Finding potential collaborators…</div>
       ) : !optedIn ? (
         <div className="glass-card rounded-xl p-5 border border-slate-800">
@@ -111,10 +111,12 @@ export default function CollaboratorRecommendations() {
           </Link>
         </div>
       ) : recommendations.length === 0 ? (
-        <div className="glass-card rounded-xl p-5 border border-slate-800">
-          <p className="text-sm text-slate-300">No strong matches yet.</p>
-          <p className="text-xs text-slate-500 mt-1">Add a few interests or collaboration goals to help find developers with shared interests or complementary skills.</p>
-        </div>
+        error ? null : (
+          <div className="glass-card rounded-xl p-5 border border-slate-800">
+            <p className="text-sm text-slate-300">No strong matches yet.</p>
+            <p className="text-xs text-slate-500 mt-1">Add a few interests or collaboration goals to help find developers with shared interests or complementary skills.</p>
+          </div>
+        )
       ) : (
         <div className="grid gap-3">
           {recommendations.map(candidate => {
