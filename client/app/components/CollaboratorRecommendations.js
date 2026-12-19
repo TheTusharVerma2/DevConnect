@@ -8,6 +8,7 @@ export default function CollaboratorRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [optedIn, setOptedIn] = useState(true);
+  const [featureEnabled, setFeatureEnabled] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyAction, setBusyAction] = useState({});
@@ -17,6 +18,7 @@ export default function CollaboratorRecommendations() {
     setError('');
     try {
       const data = await apiRequest('/recommendations/collaborators?limit=5');
+      setFeatureEnabled(data.feature_enabled !== false);
       setOptedIn(data.opted_in !== false);
       setRecommendations(data.recommendations || []);
     } catch (err) {
@@ -102,6 +104,11 @@ export default function CollaboratorRecommendations() {
 
       {loading ? (
         <div className="glass-card rounded-xl p-5 text-sm text-slate-400">Finding potential collaborators…</div>
+      ) : !featureEnabled ? (
+        <div className="glass-card rounded-xl p-5 border border-slate-800">
+          <p className="text-sm font-medium text-slate-200">Collaborator recommendations are not available yet.</p>
+          <p className="text-xs text-slate-400 mt-1">The feature will appear here when it is enabled.</p>
+        </div>
       ) : !optedIn ? (
         <div className="glass-card rounded-xl p-5 border border-slate-800">
           <p className="text-sm font-medium text-slate-200">Turn on collaborator discovery to see recommendations.</p>
