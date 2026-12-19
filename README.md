@@ -177,6 +177,29 @@ Seed the PostgreSQL database schema:
 psql -U postgres -d devconnect -f schema.sql
 ```
 
+#### Collaborator matcher setup
+
+For an existing database, apply the matcher migrations from the `server/` directory after the original schema is installed:
+
+```bash
+psql -U postgres -d devconnect -f migrations/20261219_add_collaborator_matching_preferences.sql
+psql -U postgres -d devconnect -f migrations/20261219_add_collaborator_selected_repositories.sql
+psql -U postgres -d devconnect -f migrations/20261219_add_collaborator_recommendation_feedback.sql
+```
+
+Fresh databases can use the updated `schema.sql`. The collaborator discovery setting defaults to off.
+
+To enable semantic matching, add these server-only variables to `server/.env`:
+
+```env
+COLLABORATOR_MATCHING_ENABLED=true
+COLLABORATOR_AI_ENABLED=true
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+```
+
+Recommendations are disabled unless `COLLABORATOR_MATCHING_ENABLED=true`; enable that only after applying the migrations. AI semantic matching additionally requires `COLLABORATOR_AI_ENABLED=true` and an API key. Without AI, enabled recommendations use the available exact-signal and rules-based fallback. Never put the API key in the client environment.
+
 Start the backend development server:
 ```bash
 npm run dev

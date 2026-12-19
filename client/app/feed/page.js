@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { apiRequest } from '@/lib/api';
+import CollaboratorRecommendations from '@/app/components/CollaboratorRecommendations';
 
 export default function FeedPage() {
   const [activeTab, setActiveTab] = useState('global'); // 'global' or 'following'
@@ -246,6 +247,8 @@ export default function FeedPage() {
           </button>
         </div>
       </div>
+
+      <CollaboratorRecommendations />
 
       {/* Post Composer Card */}
       <div className="glass-card rounded-2xl p-5 mb-8 border-slate-800">
