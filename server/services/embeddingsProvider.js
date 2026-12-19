@@ -3,7 +3,7 @@ import redisClient from '../redis.js';
 
 const DEFAULT_MODEL = 'text-embedding-3-small';
 const CACHE_TTL_SECONDS = 60 * 60 * 24 * 14;
-const BATCH_SIZE = 128;
+const BATCH_SIZE = 512;
 
 function getModel() {
   return process.env.OPENAI_EMBEDDING_MODEL || DEFAULT_MODEL;
