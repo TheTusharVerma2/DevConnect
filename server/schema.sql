@@ -203,6 +203,24 @@ CREATE TABLE public.users (
 
 
 --
+-- Name: collaborator_selected_repositories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.collaborator_selected_repositories (
+    user_id integer NOT NULL,
+    repository_id bigint NOT NULL,
+    full_name character varying(200) NOT NULL,
+    html_url text NOT NULL,
+    description character varying(500),
+    language character varying(100),
+    selected_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collaborator_selected_repositories_pkey PRIMARY KEY (user_id, repository_id),
+    CONSTRAINT collaborator_selected_repositories_repository_id_check CHECK (repository_id > 0)
+);
+
+
+
+--
 -- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
