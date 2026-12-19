@@ -422,6 +422,9 @@ export default function EditProfilePage() {
           <p className="text-xs text-slate-400 mt-1">
             Discovery is off until you opt in. You control which profile signals can be used to find collaborators.
           </p>
+          <p className="text-[11px] text-slate-500 mt-2">
+            When AI matching is enabled on the server, your collaboration goal, enabled skills and interests, and selected public project details may be sent to OpenAI to calculate semantic similarity. Only discoverable profiles are considered; do not include private information.
+          </p>
 
           <label className="flex items-start gap-3 mt-4 text-sm text-slate-200">
             <input
@@ -468,6 +471,7 @@ export default function EditProfilePage() {
             </label>
             <label className="block text-xs font-semibold text-slate-300">
               I’m looking for…
+              <span className="block text-[11px] font-normal text-slate-500 mt-0.5">Used as an optional matching signal while discovery is on.</span>
               <textarea
                 rows={2}
                 maxLength={500}
