@@ -229,7 +229,7 @@ CREATE TABLE public.collaborator_recommendation_feedback (
     feedback_type character varying(20) NOT NULL,
     updated_at timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT collaborator_recommendation_feedback_pkey PRIMARY KEY (viewer_user_id, candidate_user_id),
-    CONSTRAINT collaborator_recommendation_feedback_feedback_type_check CHECK (feedback_type::text = ANY (ARRAY['useful'::character varying, 'not_relevant'::character varying, 'hidden'::character varying]::text[])),
+    CONSTRAINT collaborator_recommendation_feedback_feedback_type_check CHECK (feedback_type IN ('useful', 'not_relevant', 'hidden')),
     CONSTRAINT collaborator_recommendation_feedback_not_self_check CHECK (viewer_user_id <> candidate_user_id)
 );
 
