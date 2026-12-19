@@ -95,15 +95,16 @@ export default function EditProfilePage() {
 
   function handleRepositorySelection(repositoryId, checked) {
     setRepositoriesError('');
-    setSelectedRepositoryIds((current) => {
-      if (!checked) return current.filter((id) => id !== repositoryId);
-      if (current.includes(repositoryId)) return current;
-      if (current.length >= 10) {
-        setRepositoriesError('Select up to 10 public repositories.');
-        return current;
-      }
-      return [...current, repositoryId];
-    });
+    if (!checked) {
+      setSelectedRepositoryIds((current) => current.filter((id) => id !== repositoryId));
+      return;
+    }
+    if (selectedRepositoryIds.includes(repositoryId)) return;
+    if (selectedRepositoryIds.length >= 10) {
+      setRepositoriesError('Select up to 10 public repositories.');
+      return;
+    }
+    setSelectedRepositoryIds((current) => [...current, repositoryId]);
   }
 
   async function handleGithubSync() {
