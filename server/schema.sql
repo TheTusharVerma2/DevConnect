@@ -207,7 +207,7 @@ CREATE TABLE public.users (
 --
 
 CREATE TABLE public.collaborator_selected_repositories (
-    user_id integer NOT NULL,
+    user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     repository_id bigint NOT NULL,
     full_name character varying(200) NOT NULL,
     html_url text NOT NULL,
