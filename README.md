@@ -192,12 +192,13 @@ Fresh databases can use the updated `schema.sql`. The collaborator discovery set
 To enable semantic matching, add these server-only variables to `server/.env`:
 
 ```env
+COLLABORATOR_MATCHING_ENABLED=true
 COLLABORATOR_AI_ENABLED=true
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-AI matching is disabled unless explicitly enabled and a key is configured. Without it, recommendations use the available exact-signal and rules-based fallback. Never put the API key in the client environment.
+Recommendations are disabled unless `COLLABORATOR_MATCHING_ENABLED=true`; enable that only after applying the migrations. AI semantic matching additionally requires `COLLABORATOR_AI_ENABLED=true` and an API key. Without AI, enabled recommendations use the available exact-signal and rules-based fallback. Never put the API key in the client environment.
 
 Start the backend development server:
 ```bash
