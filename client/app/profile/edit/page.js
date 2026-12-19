@@ -20,6 +20,11 @@ export default function EditProfilePage() {
     interests: '',
     looking_for: '',
   });
+  const [matchingRepositories, setMatchingRepositories] = useState([]);
+  const [selectedRepositoryIds, setSelectedRepositoryIds] = useState([]);
+  const [repositoriesLoading, setRepositoriesLoading] = useState(false);
+  const [repositoriesLoaded, setRepositoriesLoaded] = useState(false);
+  const [repositoriesError, setRepositoriesError] = useState('');
   const [githubUsernameInput, setGithubUsernameInput] = useState('');
   const [syncingGithub, setSyncingGithub] = useState(false);
   const [githubSyncMsg, setGithubSyncMsg] = useState('');
@@ -58,12 +63,11 @@ export default function EditProfilePage() {
             console.warn('Could not load matching preferences:', preferenceErr.message);
           }
 
-          if (data.profile.social_links) {
-            const match = data.profile.social_links.match(/github:([a-zA-Z0-9_-]+)/i);
-            if (match && match[1]) {
-              setGithubUsernameInput(match[1]);
-            }
+          const match = (data.profile.social_links || '').match(/github:([a-zA-Z0-9_-]+)/i);
+          if (match && match[1]) {
+            setGithubUsernameInput(match[1]);
           }
+          await loadMatchingRepositories();
         }
       } catch (err) {
         setIsExisting(false);
@@ -71,6 +75,36 @@ export default function EditProfilePage() {
     }
     loadProfile();
   }, []);
+
+  async function loadMatchingRepositories() {
+    setRepositoriesLoading(true);
+    setRepositoriesLoaded(false);
+    setRepositoriesError('');
+    try {
+      const data = await apiRequest('/github/matching-repositories');
+      setMatchingRepositories(data.available || []);
+      setSelectedRepositoryIds((data.selected_ids || []).map(String));
+      setRepositoriesLoaded(true);
+    } catch (err) {
+      setRepositoriesError(err.message || 'Could not load public repositories.');
+      setMatchingRepositories([]);
+    } finally {
+      setRepositoriesLoading(false);
+    }
+  }
+
+  function handleRepositorySelection(repositoryId, checked) {
+    setRepositoriesError('');
+    setSelectedRepositoryIds((current) => {
+      if (!checked) return current.filter((id) => id !== repositoryId);
+      if (current.includes(repositoryId)) return current;
+      if (current.length >= 10) {
+        setRepositoriesError('Select up to 10 public repositories.');
+        return current;
+      }
+      return [...current, repositoryId];
+    });
+  }
 
   async function handleGithubSync() {
     const rawInput = githubUsernameInput.trim();
@@ -138,6 +172,11 @@ export default function EditProfilePage() {
         setBio(data.profile.bio || '');
         setSkills(data.profile.skills || '');
         setSocialLinks(data.profile.social_links || '');
+        const githubMatch = (data.profile.social_links || '').match(/github:([a-zA-Z0-9_-]+)/i);
+        if (githubMatch && githubMatch[1]) {
+          setGithubUsernameInput(githubMatch[1]);
+          await loadMatchingRepositories();
+        }
         if (data.profile.username && !username.trim()) {
           setUsername(data.profile.username);
         }
@@ -204,6 +243,12 @@ export default function EditProfilePage() {
           looking_for: matchingPreferences.looking_for.trim() || null,
         }),
       });
+      if (repositoriesLoaded) {
+        await apiRequest('/github/matching-repositories', {
+          method: 'PUT',
+          body: JSON.stringify({ repository_ids: selectedRepositoryIds }),
+        });
+      }
 
       setSuccess(wasExisting ? 'Profile updated successfully!' : 'Profile created successfully!');
       setTimeout(() => {
@@ -431,8 +476,55 @@ export default function EditProfilePage() {
                 className="mt-1.5 w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500"
               />
             </label>
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={matchingPreferences.match_selected_repos}
+                onChange={(e) => setMatchingPreferences((current) => ({ ...current, match_selected_repos: e.target.checked }))}
+                className="accent-blue-500"
+              />
+              Use my selected public repositories for matching
+            </label>
+            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-slate-300">Choose public repositories</span>
+                <span className="text-[10px] text-slate-500">{selectedRepositoryIds.length}/10 selected</span>
+              </div>
+              {repositoriesLoading ? (
+                <p className="text-xs text-slate-500 py-2">Loading public repositories…</p>
+              ) : matchingRepositories.length > 0 ? (
+                <div className="max-h-56 overflow-y-auto space-y-1">
+                  {matchingRepositories.map((repository) => {
+                    const repositoryId = String(repository.id);
+                    const isSelected = selectedRepositoryIds.includes(repositoryId);
+                    return (
+                      <label key={repositoryId} className="flex items-start gap-2 rounded-lg p-2 hover:bg-slate-900 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={!isSelected && selectedRepositoryIds.length >= 10}
+                          onChange={(e) => handleRepositorySelection(repositoryId, e.target.checked)}
+                          className="mt-0.5 accent-blue-500"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-xs text-slate-200">{repository.full_name}</span>
+                          <span className="block text-[10px] text-slate-500">
+                            {[repository.language, repository.description].filter(Boolean).join(' · ') || 'Public repository'}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 py-2">
+                  Connect and sync a GitHub profile to choose public repositories.
+                </p>
+              )}
+              {repositoriesError && <p className="text-[11px] text-amber-300 mt-2">{repositoriesError}</p>}
+            </div>
             <p className="text-[11px] text-slate-500">
-              Public repositories won’t be used unless you select them for matching. Repository selection will be added in a later step.
+              Only public repositories from your connected GitHub profile can be selected. Other repositories are not used for matching.
             </p>
           </div>
         </section>
