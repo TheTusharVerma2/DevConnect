@@ -12,6 +12,14 @@ export default function EditProfilePage() {
   const [experience, setExperience] = useState('');
   const [education, setEducation] = useState('');
   const [socialLinks, setSocialLinks] = useState('');
+  const [matchingPreferences, setMatchingPreferences] = useState({
+    discoverable: false,
+    match_skills: true,
+    match_interests: true,
+    match_selected_repos: false,
+    interests: '',
+    looking_for: '',
+  });
   const [githubUsernameInput, setGithubUsernameInput] = useState('');
   const [syncingGithub, setSyncingGithub] = useState(false);
   const [githubSyncMsg, setGithubSyncMsg] = useState('');
@@ -33,6 +41,22 @@ export default function EditProfilePage() {
           setExperience(data.profile.experience || '');
           setEducation(data.profile.education || '');
           setSocialLinks(data.profile.social_links || '');
+
+          try {
+            const preferenceData = await apiRequest('/profile/matching-preferences');
+            const preferences = preferenceData.preferences || {};
+            setMatchingPreferences((current) => ({
+              ...current,
+              discoverable: preferences.discoverable ?? false,
+              match_skills: preferences.match_skills ?? true,
+              match_interests: preferences.match_interests ?? true,
+              match_selected_repos: preferences.match_selected_repos ?? false,
+              interests: (preferences.interests || []).join(', '),
+              looking_for: preferences.looking_for || '',
+            }));
+          } catch (preferenceErr) {
+            console.warn('Could not load matching preferences:', preferenceErr.message);
+          }
 
           if (data.profile.social_links) {
             const match = data.profile.social_links.match(/github:([a-zA-Z0-9_-]+)/i);
@@ -135,6 +159,7 @@ export default function EditProfilePage() {
     setLoading(true);
 
     const trimmedUsername = username.trim();
+    const wasExisting = isExisting;
 
     try {
       if (isExisting) {
@@ -149,7 +174,6 @@ export default function EditProfilePage() {
             social_links: socialLinks,
           }),
         });
-        setSuccess('Profile updated successfully!');
       } else {
         await apiRequest('/profile', {
           method: 'POST',
@@ -162,9 +186,26 @@ export default function EditProfilePage() {
             social_links: socialLinks,
           }),
         });
-        setSuccess('Profile created successfully!');
         setIsExisting(true);
       }
+
+      const interests = matchingPreferences.interests
+        .split(',')
+        .map((interest) => interest.trim())
+        .filter(Boolean);
+      await apiRequest('/profile/matching-preferences', {
+        method: 'PUT',
+        body: JSON.stringify({
+          discoverable: matchingPreferences.discoverable,
+          match_skills: matchingPreferences.match_skills,
+          match_interests: matchingPreferences.match_interests,
+          match_selected_repos: matchingPreferences.match_selected_repos,
+          interests,
+          looking_for: matchingPreferences.looking_for.trim() || null,
+        }),
+      });
+
+      setSuccess(wasExisting ? 'Profile updated successfully!' : 'Profile created successfully!');
       setTimeout(() => {
         router.push(`/profile/${trimmedUsername}`);
       }, 1000);
@@ -328,6 +369,73 @@ export default function EditProfilePage() {
             Tip: Include <code className="text-cyan-400">github:yourusername</code> so your GitHub repositories automatically load on your profile page!
           </p>
         </div>
+
+        {/* AI collaborator matching preferences */}
+        <section className="p-5 rounded-xl bg-slate-900/70 border border-slate-800">
+          <h2 className="text-base font-semibold text-white">Collaborator recommendations</h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Discovery is off until you opt in. You control which profile signals can be used to find collaborators.
+          </p>
+
+          <label className="flex items-start gap-3 mt-4 text-sm text-slate-200">
+            <input
+              type="checkbox"
+              checked={matchingPreferences.discoverable}
+              onChange={(e) => setMatchingPreferences((current) => ({ ...current, discoverable: e.target.checked }))}
+              className="mt-0.5 accent-blue-500"
+            />
+            <span>
+              Include me in collaborator recommendations
+              <span className="block text-xs text-slate-500 mt-0.5">You can turn this off at any time.</span>
+            </span>
+          </label>
+
+          <div className="mt-4 space-y-3">
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={matchingPreferences.match_skills}
+                onChange={(e) => setMatchingPreferences((current) => ({ ...current, match_skills: e.target.checked }))}
+                className="accent-blue-500"
+              />
+              Use my profile skills for matching
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={matchingPreferences.match_interests}
+                onChange={(e) => setMatchingPreferences((current) => ({ ...current, match_interests: e.target.checked }))}
+                className="accent-blue-500"
+              />
+              Use my interests for matching
+            </label>
+            <label className="block text-xs font-semibold text-slate-300">
+              Interests <span className="font-normal text-slate-500">(comma separated, up to 20)</span>
+              <input
+                type="text"
+                value={matchingPreferences.interests}
+                onChange={(e) => setMatchingPreferences((current) => ({ ...current, interests: e.target.value }))}
+                maxLength={2000}
+                placeholder="Developer tools, open source, accessibility"
+                className="mt-1.5 w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-300">
+              I’m looking for…
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={matchingPreferences.looking_for}
+                onChange={(e) => setMatchingPreferences((current) => ({ ...current, looking_for: e.target.value }))}
+                placeholder="A designer to build an open-source developer tool with"
+                className="mt-1.5 w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500">
+              Public repositories won’t be used unless you select them for matching. Repository selection will be added in a later step.
+            </p>
+          </div>
+        </section>
 
         {error && (
           <div className="p-3 bg-red-950/50 border border-red-800/60 rounded-xl text-red-300 text-xs">
