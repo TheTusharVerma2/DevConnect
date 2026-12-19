@@ -9,6 +9,7 @@ import profileRoutes from './routes/profile.js';
 import postRoutes from './routes/posts.js';
 import githubRoutes from './routes/github.js';
 import searchRoutes from './routes/search.js';
+import recommendationRoutes from './routes/recommendations.js';
 import pool from './db.js';
 import './redis.js';
 
@@ -30,6 +31,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/posts', writeLimiter, postRoutes);
 app.use('/api/github', githubRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/recommendations', writeLimiter, recommendationRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
