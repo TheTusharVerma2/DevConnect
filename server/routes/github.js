@@ -80,6 +80,119 @@ router.get('/:githubUsername/repos', async (req, res) => {
   }
 });
 
+// Authenticated repository selection used only for collaborator matching.
+router.get('/matching-repositories', authenticateToken, async (req, res) => {
+  try {
+    const profileResult = await pool.query('SELECT social_links FROM profiles WHERE user_id = $1', [req.userId]);
+    if (profileResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+
+    const match = (profileResult.rows[0].social_links || '').match(/github:([a-zA-Z0-9_-]+)/i);
+    if (!match) return res.json({ github_username: null, available: [], selected_ids: [] });
+
+    const githubUsername = match[1];
+    const githubResponse = await fetch('https://api.github.com/users/' + encodeURIComponent(githubUsername) + '/repos?sort=updated&per_page=100', { headers: getGithubHeaders() });
+    const githubData = await githubResponse.json().catch(() => []);
+    if (!githubResponse.ok) {
+      const message = githubData.message || 'Could not load public repositories from GitHub';
+      return res.status(githubResponse.status).json({ error: message, rateLimited: githubResponse.status === 403 || githubResponse.status === 429 });
+    }
+
+    const available = githubData.filter(repo => repo && !repo.private).map(repo => ({
+      id: String(repo.id),
+      name: repo.name,
+      full_name: repo.full_name,
+      html_url: repo.html_url,
+      description: repo.description || '',
+      language: repo.language,
+    }));
+    const availableIds = available.map(repo => repo.id);
+    await pool.query(
+      'DELETE FROM collaborator_selected_repositories WHERE user_id = $1 AND NOT (repository_id = ANY($2::bigint[]))',
+      [req.userId, availableIds]
+    );
+    const selectedResult = await pool.query(
+      'SELECT repository_id FROM collaborator_selected_repositories WHERE user_id = $1 ORDER BY selected_at DESC',
+      [req.userId]
+    );
+
+    return res.json({
+      github_username: githubUsername,
+      available,
+      selected_ids: selectedResult.rows.map(row => String(row.repository_id)),
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Failed to load matching repositories' });
+  }
+});
+
+router.put('/matching-repositories', authenticateToken, async (req, res) => {
+  const repoIds = req.body?.repository_ids;
+  if (!Array.isArray(repoIds) || repoIds.length > 10 || repoIds.some(id => !/^\d+$/.test(String(id)) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0)) {
+    return res.status(400).json({ error: 'repository_ids must contain up to 10 valid public repository IDs' });
+  }
+  const uniqueIds = [...new Set(repoIds.map(id => String(id)))];
+  if (uniqueIds.length !== repoIds.length) {
+    return res.status(400).json({ error: 'repository_ids cannot contain duplicates' });
+  }
+
+  try {
+    const profileResult = await pool.query('SELECT social_links FROM profiles WHERE user_id = $1', [req.userId]);
+    if (profileResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
+    const match = (profileResult.rows[0].social_links || '').match(/github:([a-zA-Z0-9_-]+)/i);
+    if (!match) {
+      if (uniqueIds.length > 0) {
+        return res.status(409).json({ error: 'Connect a GitHub account before selecting repositories' });
+      }
+      await pool.query('DELETE FROM collaborator_selected_repositories WHERE user_id = $1', [req.userId]);
+      return res.json({ selected_ids: [] });
+    }
+
+    const githubUsername = match[1];
+    const githubResponse = await fetch('https://api.github.com/users/' + encodeURIComponent(githubUsername) + '/repos?sort=updated&per_page=100', { headers: getGithubHeaders() });
+    const githubData = await githubResponse.json().catch(() => []);
+    if (!githubResponse.ok) {
+      const message = githubData.message || 'Could not verify public repositories with GitHub';
+      return res.status(githubResponse.status).json({ error: message, rateLimited: githubResponse.status === 403 || githubResponse.status === 429 });
+    }
+
+    const repoById = new Map(githubData.filter(repo => repo && !repo.private && repo.owner?.login?.toLowerCase() === githubUsername.toLowerCase()).map(repo => [String(repo.id), repo]));
+    if (uniqueIds.some(id => !repoById.has(id))) {
+      return res.status(400).json({ error: 'Each selected repository must be public and belong to your connected GitHub profile' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'DELETE FROM collaborator_selected_repositories WHERE user_id = $1 AND NOT (repository_id = ANY($2::bigint[]))',
+        [req.userId, uniqueIds]
+      );
+      for (const id of uniqueIds) {
+        const repo = repoById.get(id);
+        await client.query(
+          `INSERT INTO collaborator_selected_repositories (user_id, repository_id, full_name, html_url, description, language)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (user_id, repository_id) DO UPDATE SET
+             full_name = EXCLUDED.full_name, html_url = EXCLUDED.html_url,
+             description = EXCLUDED.description, language = EXCLUDED.language, selected_at = now()`,
+          [req.userId, id, repo.full_name, repo.html_url, repo.description || null, repo.language || null]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    return res.json({ selected_ids: uniqueIds });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Failed to save matching repositories' });
+  }
+});
 // POST sync GitHub profile and repos for authenticated user
 router.post('/sync', authenticateToken, async (req, res) => {
   try {
