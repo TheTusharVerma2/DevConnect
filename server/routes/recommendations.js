@@ -7,6 +7,10 @@ const router = express.Router();
 const MAX_RECOMMENDATION_CANDIDATES = 50;
 
 router.get('/collaborators', authenticateToken, async (req, res) => {
+  if (process.env.COLLABORATOR_MATCHING_ENABLED !== 'true') {
+    return res.json({ feature_enabled: false, opted_in: false, ai_used: false, recommendations: [] });
+  }
+
   try {
     const viewerResult = await pool.query(
       `SELECT user_id, skills, collaborator_discoverable, collaborator_match_skills,
@@ -18,7 +22,7 @@ router.get('/collaborators', authenticateToken, async (req, res) => {
     if (viewerResult.rows.length === 0) return res.status(404).json({ error: 'Profile not found' });
     const viewer = viewerResult.rows[0];
     if (!viewer.collaborator_discoverable) {
-      return res.json({ opted_in: false, ai_used: false, recommendations: [] });
+      return res.json({ feature_enabled: true, opted_in: false, ai_used: false, recommendations: [] });
     }
 
     const parsedLimit = Number.parseInt(req.query.limit, 10);
@@ -45,7 +49,7 @@ router.get('/collaborators', authenticateToken, async (req, res) => {
     );
     const candidates = candidateResult.rows;
     if (!candidates.length) {
-      return res.json({ opted_in: true, ai_used: false, recommendations: [] });
+      return res.json({ feature_enabled: true, opted_in: true, ai_used: false, recommendations: [] });
     }
 
     const userIds = [req.userId, ...candidates.map(candidate => candidate.user_id)];
@@ -73,7 +77,7 @@ router.get('/collaborators', authenticateToken, async (req, res) => {
     const feedbackByCandidate = new Map(feedbackResult.rows.map(row => [String(row.candidate_user_id), row.feedback_type]));
     const ranked = await rankCollaborators({ viewer, candidates, repositoriesByUser, feedbackByCandidate, limit });
 
-    return res.json({ opted_in: true, ...ranked });
+    return res.json({ feature_enabled: true, opted_in: true, ...ranked });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Failed to load collaborator recommendations' });
@@ -81,6 +85,9 @@ router.get('/collaborators', authenticateToken, async (req, res) => {
 });
 
 router.put('/collaborators/:candidateUserId/feedback', authenticateToken, async (req, res) => {
+  if (process.env.COLLABORATOR_MATCHING_ENABLED !== 'true') {
+    return res.status(503).json({ error: 'Collaborator recommendations are not available yet' });
+  }
   const candidateUserId = Number(req.params.candidateUserId);
   const feedbackType = req.body?.feedback;
   const validFeedback = ['useful', 'not_relevant', 'hidden'];
