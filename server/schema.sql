@@ -219,6 +219,22 @@ CREATE TABLE public.collaborator_selected_repositories (
 );
 
 
+--
+-- Name: collaborator_recommendation_feedback; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.collaborator_recommendation_feedback (
+    viewer_user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    candidate_user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    feedback_type character varying(20) NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collaborator_recommendation_feedback_pkey PRIMARY KEY (viewer_user_id, candidate_user_id),
+    CONSTRAINT collaborator_recommendation_feedback_feedback_type_check CHECK (feedback_type::text = ANY (ARRAY['useful'::character varying, 'not_relevant'::character varying, 'hidden'::character varying]::text[])),
+    CONSTRAINT collaborator_recommendation_feedback_not_self_check CHECK (viewer_user_id <> candidate_user_id)
+);
+
+
+
 
 --
 -- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -437,3 +453,10 @@ ALTER TABLE ONLY public.refresh_tokens
 --
 -- PostgreSQL database dump complete
 --
+
+
+--
+-- Name: idx_collaborator_feedback_candidate; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_collaborator_feedback_candidate ON public.collaborator_recommendation_feedback USING btree (candidate_user_id);
